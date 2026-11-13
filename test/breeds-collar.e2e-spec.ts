@@ -27,23 +27,25 @@ describe('Races : GET /v1/breeds', () => {
     for (const name of [
       'Akita Inu',
       'Beagle',
-      'Berger Allemand',
-      'Berger Australien',
+      'Berger allemand',
+      'Berger australien',
       'Border Collie',
-      'Bouledogue Français',
+      'Bouledogue français',
       'Caniche',
       'Chihuahua',
       'Golden Retriever',
-      'Husky Sibérien',
+      'Husky sibérien',
     ]) {
-      expect(names).toContain(name);
+      // Liste complète (nomenclature FCI) : on cherche chaque race des apps plutôt que de lire la première page.
+      const found = await t.http().get('/v1/breeds').query({ q: name }).set('Authorization', alice).expect(200);
+      expect((found.body.items as { name: string }[]).map((b) => b.name)).toContain(name);
     }
     expect(names).not.toContain('Je ne sais pas');
   });
 
   it('q : sans casse ni accents ; limit borne la liste', async () => {
     const res = await t.http().get('/v1/breeds?q=SIBERIEN').set('Authorization', alice).expect(200);
-    expect(res.body.items).toEqual([{ code: 'siberian_husky', name: 'Husky Sibérien' }]);
+    expect(res.body.items).toEqual([{ code: 'siberian_husky', name: 'Husky sibérien' }]);
     const berger = await t
       .http()
       .get('/v1/breeds')
@@ -51,8 +53,10 @@ describe('Races : GET /v1/breeds', () => {
       .set('Authorization', alice);
     expect((berger.body.items as { code: string }[]).map((b) => b.code)).toEqual([
       'german_shepherd',
-      'australian_shepherd',
+      'fci_367', // Berger américain miniature
     ]);
+    const malinois = await t.http().get('/v1/breeds?q=malinois').set('Authorization', alice).expect(200);
+    expect(malinois.body.items).toEqual([{ code: 'belgian_malinois', name: 'Berger belge Malinois' }]);
   });
 
   it('paramètres invalides : 400', async () => {

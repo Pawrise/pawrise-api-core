@@ -1,9 +1,10 @@
 import type { PrismaClient } from '@prisma/client';
+import { FCI_BREEDS } from './breeds';
 
 /**
- * Données d'amorçage. Races : celles que proposent les apps à la saisie (iOS `DogCatalog.breeds`, ordre du
- * prototype ; Android les lit depuis `GET /breeds`), plus quelques races courantes. « Croisé » est une race
- * comme les autres (code `mixed`, RG85) ; « Je ne sais pas » n'en est pas une (liste vide côté API).
+ * Données d'amorçage. Races : nomenclature FCI complète avec les noms français d'usage (`breeds.ts`, généré par
+ * `scripts/build-breeds`), plus quelques races hors FCI très répandues. Les codes historiques des apps sont gardés.
+ * « Croisé » est une race comme les autres (code `mixed`, RG85) ; « Je ne sais pas » n'en est pas une (liste vide côté API).
  */
 export const SPECIES = [{ code: 'dog', name: 'Chien' }];
 
@@ -14,28 +15,7 @@ export const BREED_TYPES = [
 
 export const BREEDS: { code: string; name: string; typeCode: 'purebred' | 'mixed' }[] = [
   { code: 'mixed', name: 'Croisé', typeCode: 'mixed' },
-  // Liste des apps
-  { code: 'akita_inu', name: 'Akita Inu', typeCode: 'purebred' },
-  { code: 'beagle', name: 'Beagle', typeCode: 'purebred' },
-  { code: 'german_shepherd', name: 'Berger Allemand', typeCode: 'purebred' },
-  { code: 'australian_shepherd', name: 'Berger Australien', typeCode: 'purebred' },
-  { code: 'border_collie', name: 'Border Collie', typeCode: 'purebred' },
-  { code: 'french_bulldog', name: 'Bouledogue Français', typeCode: 'purebred' },
-  { code: 'poodle', name: 'Caniche', typeCode: 'purebred' },
-  { code: 'chihuahua', name: 'Chihuahua', typeCode: 'purebred' },
-  { code: 'golden_retriever', name: 'Golden Retriever', typeCode: 'purebred' },
-  { code: 'siberian_husky', name: 'Husky Sibérien', typeCode: 'purebred' },
-  // Races courantes en France
-  { code: 'belgian_malinois', name: 'Berger Belge Malinois', typeCode: 'purebred' },
-  { code: 'bernese_mountain', name: 'Bouvier Bernois', typeCode: 'purebred' },
-  { code: 'cavalier_king', name: 'Cavalier King Charles', typeCode: 'purebred' },
-  { code: 'english_cocker', name: 'Cocker Anglais', typeCode: 'purebred' },
-  { code: 'jack_russell', name: 'Jack Russell Terrier', typeCode: 'purebred' },
-  { code: 'labrador_retriever', name: 'Labrador Retriever', typeCode: 'purebred' },
-  { code: 'shih_tzu', name: 'Shih Tzu', typeCode: 'purebred' },
-  { code: 'staffordshire', name: 'Staffordshire Bull Terrier', typeCode: 'purebred' },
-  { code: 'dachshund', name: 'Teckel', typeCode: 'purebred' },
-  { code: 'yorkshire_terrier', name: 'Yorkshire Terrier', typeCode: 'purebred' },
+  ...FCI_BREEDS.map(({ code, name, typeCode }) => ({ code, name, typeCode })),
 ];
 
 /**

@@ -1,0 +1,142 @@
+// Décrit la base créée par prisma/migrations (source du schéma, approche base d'abord).
+// Noms de l'API en camelCase, colonnes en snake_case via @map (convention 3 de pawrise-doc).
+// Les index partiels (race principale, chef, affectation en cours) et les triggers n'existent que dans le SQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Species {
+  code   String  @id @map("species_code") @db.VarChar(20)
+  name   String  @unique @map("species_name") @db.VarChar(250)
+  breeds Breed[]
+  pets   Pet[]
+
+  @@map("species")
+}
+
+model BreedType {
+  code   String  @id @map("breed_type_code") @db.VarChar(20)
+  name   String  @unique @map("breed_type_name") @db.VarChar(250)
+  breeds Breed[]
+
+  @@map("breed_type")
+}
+
+model Breed {
+  code        String     @id @map("breed_code") @db.VarChar(20)
+  name        String     @map("breed_name") @db.VarChar(250)
+  speciesCode String     @map("species_code") @db.VarChar(20)
+  typeCode    String     @map("breed_type_code") @db.VarChar(20)
+  species     Species    @relation(fields: [speciesCode], references: [code], onDelete: Restrict, onUpdate: NoAction)
+  type        BreedType  @relation(fields: [typeCode], references: [code], onDelete: Restrict, onUpdate: NoAction)
+  pets        PetBreed[]
+
+  @@unique([speciesCode, name], map: "uq_breed_name_per_species")
+  @@index([speciesCode], map: "ix_breed_species")
+  @@index([typeCode], map: "ix_breed_breed_type")
+  @@map("breed")
+}
+
+model Pet {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @map("id_pet") @db.Uuid
+  name                 String               @map("pet_name") @db.VarChar(100)
+  birthDate            DateTime?            @map("birth_date") @db.Date
+  sex                  String               @default("unknown") @db.VarChar(10)
+  isSterilized         Boolean?             @map("is_sterilized")
+  identificationNumber String?              @unique @map("identification_number") @db.VarChar(20)
+  coatColor            String?              @map("coat_color") @db.VarChar(50)
+  photo                String?              @db.VarChar(500)
+  height               Decimal?             @db.Decimal(5, 1)
+  medicalNotes         String?              @map("medical_notes")
+  speciesCode          String               @map("species_code") @db.VarChar(20)
+  ordinalNumber        String?              @map("ordinal_number") @db.VarChar(20)
+  species              Species              @relation(fields: [speciesCode], references: [code], onDelete: Restrict, onUpdate: NoAction)
+  breeds               PetBreed[]
+  owners               PetOwner[]
+  collarAssignments    CollarAssignment[]
+  healthEntries        HealthEntry[]
+  simulation           PetHealthSimulation?
+
+  @@index([speciesCode], map: "ix_pet_species")
+  @@map("pet")
+}
+
+model PetBreed {
+  petId     String  @map("id_pet") @db.Uuid
+  breedCode String  @map("breed_code") @db.VarChar(20)
+  isPrimary Boolean @default(false) @map("is_primary")
+  pet       Pet     @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  breed     Breed   @relation(fields: [breedCode], references: [code], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([petId, breedCode])
+  @@index([breedCode], map: "ix_pet_breed_breed")
+  @@map("pet_breed")
+}
+
+model PetOwner {
+  userId String @map("id_user") @db.Uuid
+  petId  String @map("id_pet") @db.Uuid
+  role   String @default("secondary") @map("owner_role") @db.VarChar(10)
+  pet    Pet    @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([userId, petId])
+  @@index([petId], map: "ix_pet_owner_pet")
+  @@map("pet_owner")
+}
+
+model Collar {
+  serialNumber    String             @id @map("serial_number") @db.VarChar(50)
+  hardwareVersion String             @map("hardware_version") @db.VarChar(20)
+  firmwareVersion String             @map("firmware_version") @db.VarChar(20)
+  status          String             @default("inactive") @map("collar_status") @db.VarChar(20)
+  activatedAt     DateTime?          @map("activated_at") @db.Timestamptz(6)
+  assignments     CollarAssignment[]
+
+  @@map("collar")
+}
+
+model CollarAssignment {
+  petId        String    @map("id_pet") @db.Uuid
+  serialNumber String    @map("serial_number") @db.VarChar(50)
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  unassignedAt DateTime? @map("unassigned_at") @db.Timestamptz(6)
+  pet          Pet       @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  collar       Collar    @relation(fields: [serialNumber], references: [serialNumber], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([petId, serialNumber, assignedAt])
+  @@index([serialNumber], map: "ix_collar_assignment_collar")
+  @@map("collar_assignment")
+}
+
+model HealthEntry {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @map("id_health_entry") @db.Uuid
+  type        String    @map("entry_type") @db.VarChar(30)
+  entryDate   DateTime  @map("entry_date") @db.Date
+  label       String    @db.VarChar(150)
+  weight      Decimal?  @db.Decimal(5, 2)
+  dosage      String?   @db.VarChar(100)
+  endDate     DateTime? @map("end_date") @db.Date
+  nextDueDate DateTime? @map("next_due_date") @db.Date
+  notes       String?
+  petId       String    @map("id_pet") @db.Uuid
+  pet         Pet       @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([petId, entryDate(sort: Desc)], map: "ix_health_entry_pet_date")
+  @@map("health_entry")
+}
+
+/// E2 : scénario des données de santé simulées, en attendant TimescaleDB (provisoire).
+model PetHealthSimulation {
+  petId     String   @id @map("id_pet") @db.Uuid
+  scenario  String   @default("normal") @db.VarChar(10)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  pet       Pet      @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("pet_health_simulation")
+}

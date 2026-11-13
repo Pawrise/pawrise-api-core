@@ -1,0 +1,37 @@
+# APP-DB locale de l'API-CORE. `docker compose up -d` (ou `npm run db:up`) lance Postgres sur localhost:54331.
+# Indépendante de la base de pawrise-auth (54330).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pawrise_core
+      POSTGRES_PASSWORD: pawrise_core
+      POSTGRES_DB: pawrise_core
+    ports:
+      - "54331:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pawrise_core"]
+      interval: 2s
+      retries: 20
+
+  api:
+    build: .
+    profiles: [app]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://pawrise_core:pawrise_core@postgres:5432/pawrise_core
+      JWKS_URL: http://host.docker.internal:8200/.well-known/jwks.json
+    ports:
+      - "3000:3000"
+    volumes:
+      - photos:/app/var/photos
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  photos:

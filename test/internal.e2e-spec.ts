@@ -141,7 +141,7 @@ describe('Routes internes du chatbot : /internal/pets/{ref}/…', () => {
 
 describe('Routes internes avec INTERNAL_TOKEN', () => {
   let t: TestContext;
-  const token = 'jeton-interne-de-test-0123456789abcdef';
+  const token = 'jeton-interne-de-test-0123456789abcdef'; // gitleaks:allow (faux jeton de test)
 
   beforeAll(async () => {
     t = await createTestApp({ INTERNAL_TOKEN: token });

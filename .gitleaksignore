@@ -1,0 +1,2 @@
+# Faux jeton de test (INTERNAL_TOKEN des tests e2e), pas un vrai secret.
+40c3be7ab6e6fba22bff26825d3ea2e46ab5d52b:test/internal.e2e-spec.ts:generic-api-key:144

@@ -89,7 +89,7 @@ function isBodyParserError(e: unknown): e is { status: number; type: string } {
     typeof e === 'object' &&
     e !== null &&
     'type' in e &&
-    typeof (e as { type: unknown }).type === 'string' &&
+    typeof e.type === 'string' &&
     'status' in e
   );
 }

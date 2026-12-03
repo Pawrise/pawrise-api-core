@@ -23,6 +23,10 @@ jobs:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           set -eo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::DISCORD_WEBHOOK_URL absent : alerte non envoyée."
+            exit 0
+          fi
           prev=""
           if [ "$CONCLUSION" = "success" ]; then
             prev=$(gh api "repos/$REPO/actions/runs?branch=$BRANCH&status=completed&per_page=10" \

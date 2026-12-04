@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*"] # vX.Y.Z → image ghcr.io/pawrise/api-core:X.Y.Z
   workflow_dispatch: # relance manuelle (onglet Actions → Run workflow)
 
 permissions:

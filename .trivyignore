@@ -1,0 +1,6 @@
+# Failles connues acceptées temporairement : chaque ligne a une justification et une date limite.
+
+# Dépendances de Prisma 6 (deepmerge-ts, effect). Corrigées par la migration vers
+# Prisma 7, à faire par l'équipe API (voir PR Dependabot #5).
+CVE-2026-40345 exp:2027-01-31
+CVE-2026-121707 exp:2027-01-31

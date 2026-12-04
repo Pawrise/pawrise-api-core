@@ -14,10 +14,21 @@ concurrency:
 
 jobs:
   node:
-    # Branche temporaire le temps de valider Pawrise/.github#8, à repasser sur @main après son merge.
     uses: Pawrise/.github/.github/workflows/node-ci.yml@main
     with:
       node-version-file: .nvmrc
       postgres: true
       migrate-command: npx prisma migrate deploy
       test-command: npm run test:all
+
+  docker:
+    # Image Docker : hadolint + scan Trivy sur chaque PR, publication sur
+    # ghcr.io/pawrise/api-core au merge dans main. Seulement si les tests passent.
+    needs: node
+    uses: Pawrise/.github/.github/workflows/docker-ci.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      image-name: api-core
+      platforms: linux/amd64

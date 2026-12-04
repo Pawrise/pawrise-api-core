@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "9.38.0",
-    "@nestjs/cli": "11.0.24",
+    "@nestjs/cli": "12.0.15",
     "@nestjs/testing": "11.2.12",
     "@types/express": "5.0.5",
     "@types/jest": "30.0.0",

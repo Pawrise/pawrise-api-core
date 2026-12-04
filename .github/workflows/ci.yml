@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # relance manuelle (onglet Actions → Run workflow)
 
 permissions:
   contents: read

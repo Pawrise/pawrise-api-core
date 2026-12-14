@@ -140,3 +140,12 @@ model PetHealthSimulation {
 
   @@map("pet_health_simulation")
 }
+
+/// D17 : compte supprimé dans pawrise-auth, ses jetons d'accès encore valides sont refusés (24 h au plus).
+model DeletedOwner {
+  userId    String   @id @map("id_user") @db.Uuid
+  deletedAt DateTime @default(now()) @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([deletedAt], map: "ix_deleted_owner_deleted_at")
+  @@map("deleted_owner")
+}

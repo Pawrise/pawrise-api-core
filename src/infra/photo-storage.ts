@@ -43,6 +43,15 @@ export class PhotoStorage implements OnModuleInit {
     }
   }
 
+  /**
+   * Suppression exigée (purge d'un compte, RGPD art. 17) : un échec fait échouer l'appelant, qui réessaie.
+   * Un fichier déjà absent n'est pas une erreur (purge idempotente).
+   */
+  async removeOrFail(name: string): Promise<void> {
+    if (!PHOTO_FILE.test(name)) return;
+    await rm(join(this.dir, name), { force: true });
+  }
+
   isStoredFile(photo: string | null): photo is string {
     return photo !== null && PHOTO_FILE.test(photo);
   }

@@ -29,6 +29,14 @@ export const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /**
+   * Jeton de pawrise-auth pour purger un compte supprimé (`DELETE /internal/owners/{userId}`). Distinct
+   * d'INTERNAL_TOKEN : le chatbot ne peut rien effacer. Vide = route fermée (401), même en dev.
+   */
+  ACCOUNT_PURGE_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined)),
 
   /** Derrière Traefik / Cloudflare : nombre de proxys de confiance pour lire l'IP du client. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
@@ -51,6 +59,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(
       'Configuration invalide : INTERNAL_TOKEN (32 caractères minimum) est obligatoire en production.',
     );
+  }
+  if (production && (!data.ACCOUNT_PURGE_TOKEN || data.ACCOUNT_PURGE_TOKEN.length < 32)) {
+    throw new Error(
+      'Configuration invalide : ACCOUNT_PURGE_TOKEN (32 caractères minimum) est obligatoire en production.',
+    );
+  }
+  if (data.ACCOUNT_PURGE_TOKEN && data.ACCOUNT_PURGE_TOKEN === data.INTERNAL_TOKEN) {
+    throw new Error("Configuration invalide : ACCOUNT_PURGE_TOKEN doit être différent d'INTERNAL_TOKEN.");
   }
   return { ...data, DEV_ROUTES: data.DEV_ROUTES ?? !production };
 }

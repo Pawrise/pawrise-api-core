@@ -18,6 +18,7 @@ export function configureApp(app: NestExpressApplication): INestApplication {
       { path: 'internal/pets/:ref/profile', method: RequestMethod.GET },
       { path: 'internal/pets/:ref/telemetry', method: RequestMethod.GET },
       { path: 'internal/pets/:ref/alerts', method: RequestMethod.GET },
+      { path: 'internal/owners/:userId', method: RequestMethod.DELETE },
     ],
   });
   // Photos des chiens, servies telles quelles (noms aléatoires, fichiers immuables : nouvelle photo = nouveau nom).

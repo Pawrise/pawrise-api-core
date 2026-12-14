@@ -46,6 +46,8 @@ export const Errors = {
       'Collar already assigned',
       `Collar ${serial} is assigned to another pet.`,
     ),
+  chiefTransferRequired: (petNames: string) =>
+    new AppError(409, 'CHIEF_TRANSFER_REQUIRED', 'Chief role transfer required', petNames),
   noTelemetry: () => new AppError(404, 'NO_TELEMETRY', 'No telemetry for this pet'),
   fileTooLarge: () => new AppError(413, 'FILE_TOO_LARGE', 'File too large'),
   unsupportedMediaType: () => new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported media type'),

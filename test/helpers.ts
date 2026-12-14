@@ -94,7 +94,7 @@ export async function createTestApp(env: Record<string, string | undefined> = {}
 /** Base vide + référentiels (races) + stock de colliers, comme après `npm run db:seed`. */
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE pet, pet_breed, pet_owner, collar_assignment, collar, health_entry, pet_health_simulation CASCADE',
+    'TRUNCATE pet, pet_breed, pet_owner, collar_assignment, collar, health_entry, pet_health_simulation, deleted_owner CASCADE',
   );
   await seedReferenceData(prisma);
   await seedDevCollars(prisma);

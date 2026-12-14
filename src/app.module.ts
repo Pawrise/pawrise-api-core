@@ -3,6 +3,9 @@ import { APP_FILTER } from '@nestjs/core';
 import { ProblemDetailsFilter } from './common/problem-details.filter';
 import { RequestContextMiddleware } from './common/request-context';
 import { ENV, loadEnv, type Env } from './config/env';
+import { AccountPurgeTokenGuard } from './features/account-purge/account-purge-token.guard';
+import { AccountPurgeController } from './features/account-purge/account-purge.controller';
+import { AccountPurgeService } from './features/account-purge/account-purge.service';
 import { BreedsController } from './features/breeds/breeds.controller';
 import { CollarController } from './features/collar/collar.controller';
 import { CollarService } from './features/collar/collar.service';
@@ -33,6 +36,7 @@ export class AppModule implements NestModule {
       CollarController,
       HealthController,
       InternalController,
+      AccountPurgeController,
       ProbeController,
     ];
     if (env.DEV_ROUTES) controllers.push(ScenarioController);
@@ -50,6 +54,8 @@ export class AppModule implements NestModule {
         AccessTokens,
         AuthGuard,
         InternalTokenGuard,
+        AccountPurgeTokenGuard,
+        AccountPurgeService,
         Pets,
         PetsService,
         CollarService,

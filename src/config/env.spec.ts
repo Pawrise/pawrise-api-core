@@ -28,7 +28,25 @@ describe('configuration', () => {
     expect(() =>
       loadEnv({ ...base, NODE_ENV: 'production', INTERNAL_TOKEN: token, DEV_ROUTES: 'true' }),
     ).toThrow(/DEV_ROUTES/);
-    expect(loadEnv({ ...base, NODE_ENV: 'production', INTERNAL_TOKEN: token }).DEV_ROUTES).toBe(false);
+    const purge = 'y'.repeat(32);
+    expect(
+      loadEnv({ ...base, NODE_ENV: 'production', INTERNAL_TOKEN: token, ACCOUNT_PURGE_TOKEN: purge })
+        .DEV_ROUTES,
+    ).toBe(false);
+  });
+
+  it('jeton de purge : facultatif en dev (route fermée), obligatoire en production, distinct du jeton interne', () => {
+    const token = 'x'.repeat(32);
+    expect(loadEnv({ ...base }).ACCOUNT_PURGE_TOKEN).toBeUndefined();
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production', INTERNAL_TOKEN: token })).toThrow(
+      /ACCOUNT_PURGE_TOKEN/,
+    );
+    expect(() =>
+      loadEnv({ ...base, NODE_ENV: 'production', INTERNAL_TOKEN: token, ACCOUNT_PURGE_TOKEN: 'court' }),
+    ).toThrow(/ACCOUNT_PURGE_TOKEN/);
+    expect(() => loadEnv({ ...base, INTERNAL_TOKEN: token, ACCOUNT_PURGE_TOKEN: token })).toThrow(
+      /différent/,
+    );
   });
 
   it('refuse de démarrer sans base', () => {

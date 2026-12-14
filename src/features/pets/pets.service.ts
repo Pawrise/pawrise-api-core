@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { Errors, ValidationError } from '../../domain/errors';
+import { Errors, UnauthorizedError, ValidationError } from '../../domain/errors';
 import { parseCalendarDate } from '../../domain/pet-rules';
 import { Clock } from '../../infra/clock';
 import { PhotoStorage } from '../../infra/photo-storage';
 import { PrismaService } from '../../infra/prisma.service';
 import type { PetDto } from '../shared/pet.dto';
+import { isDeletedOwner, lockOwner } from '../shared/deleted-owners';
 import { Pets } from '../shared/pets';
 import type { CreatePetDto, UpdatePetDto } from './pet.dto';
 
@@ -21,10 +22,15 @@ export class PetsService {
     private readonly clock: Clock,
   ) {}
 
-  /** Le créateur devient propriétaire chef (RG73), dans la même transaction que le chien. */
+  /**
+   * Le créateur devient propriétaire chef (RG73), dans la même transaction que le chien. Verrou du compte :
+   * un ajout en vol pendant la purge de ce compte (D17) attend la fin de la purge, puis est refusé.
+   */
   async create(userId: string, dto: CreatePetDto): Promise<PetDto> {
     const breedCodes = await this.checkBreeds(dto.breedCodes ?? []);
     const petId = await this.prisma.$transaction(async (tx) => {
+      await lockOwner(tx, userId);
+      if (await isDeletedOwner(tx, userId)) throw new UnauthorizedError();
       const pet = await tx.pet.create({
         data: {
           name: dto.name,

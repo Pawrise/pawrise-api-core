@@ -47,6 +47,7 @@ Chatbot : `PAWRISE_CORE_API_URL=http://localhost:3000/internal` dans pawrise-ass
 | `JWT_ISSUER` / `JWT_AUDIENCE` | `https://auth.pawrise.fr` / `pawrise-api` | Identiques à la config de pawrise-auth |
 | `DEV_ROUTES` | `true` hors production | Active `/v1/dev/...` ; refusé au démarrage en production |
 | `INTERNAL_TOKEN` | vide | Jeton partagé des routes `/internal` (`X-Internal-Token` ou `Bearer`) ; obligatoire (≥ 32 car.) en production |
+| `ACCOUNT_PURGE_TOKEN` | vide (route fermée) | Jeton de pawrise-auth pour `DELETE /internal/owners/{userId}` (`Bearer` uniquement), distinct d'`INTERNAL_TOKEN` ; même valeur que dans pawrise-auth ; obligatoire (≥ 32 car.) en production |
 | `TRUST_PROXY_HOPS` | `0` | Proxys de confiance (Traefik, Cloudflare) |
 | `NODE_ENV` | `development` | `production` : `.env` ignoré, contrôles ci-dessus |
 
@@ -68,9 +69,23 @@ Sous `/v1`, jeton d'accès de pawrise-auth obligatoire. Chien inexistant ou d'un
 | `GET /internal/pets/{ref}/profile` | **Chatbot** : `PetProfile` |
 | `GET /internal/pets/{ref}/telemetry?period_days=` | **Chatbot** : `TelemetrySummary` (1–30, ramené à 7 comme le faux Core API) |
 | `GET /internal/pets/{ref}/alerts?period_days=` | **Chatbot** : `Alert[]` (alertes du jour en `anomaly`) |
+| `DELETE /internal/owners/{userId}` | **pawrise-auth** (D17) : purge d'un compte supprimé, voir ci-dessous |
 | `GET /health` | Sonde (base comprise) |
 
 Les routes `/internal` ne doivent jamais être routées depuis l'extérieur (pas de règle Traefik vers `/internal`).
+
+### Suppression d'un compte (D17)
+
+pawrise-auth appelle `DELETE /internal/owners/{userId}` (`Authorization: Bearer <ACCOUNT_PURGE_TOKEN>`) avant de
+supprimer le compte ; si la purge échoue, le compte n'est pas supprimé. Une seule transaction, idempotente (204 même
+si le compte n'a rien ou a déjà été purgé), règles du contrat `DELETE /me` :
+
+- chien dont le compte est le seul propriétaire : chien, races, carnet de santé, scénario simulé, affectations de
+  collier et **fichier photo** effacés ; le collier repasse `inactive` (associable à un autre chien) ;
+- chien partagé dont il est second : seul son lien `pet_owner` disparaît (RG16) ;
+- chien partagé dont il est chef : 409 `CHIEF_TRANSFER_REQUIRED` (`detail` = noms des chiens), rien n'est effacé ;
+- l'identifiant est noté 24 h dans `deleted_owner` : ses jetons d'accès encore valides (15 min) sont refusés (401) et
+  il ne peut plus créer de chien (verrou par compte entre la purge et `POST /v1/pets`).
 
 ## Écarts avec le contrat et le schéma
 
@@ -87,7 +102,10 @@ Les routes `/internal` ne doivent jamais être routées depuis l'extérieur (pas
   sans clé étrangère (comptes dans pawrise-auth) ; `pet.ordinal_number` sans FK (annuaire véto plus tard) ; table
   provisoire `pet_health_simulation` (scénario). Une pesée par jour (la saisie du jour corrige celle du jour).
 - **Révocation** : la comparaison `ver` / `token_version` reste dans pawrise-auth ; ici un jeton vaut jusqu'à son
-  expiration (15 min). La suppression d'un compte dans pawrise-auth ne supprime pas encore ses chiens.
+  expiration (15 min), sauf celui d'un compte supprimé (`deleted_owner`, voir « Suppression d'un compte »).
+- **Suppression de compte** : métriques santé anonymisées conservées si `anonymizedDataSharing` (hypothèse Q1) : pas
+  encore de mesures réelles (TimescaleDB), tout est effacé. Codes ajoutés : `CHIEF_TRANSFER_REQUIRED` (409, déjà au
+  contrat de `DELETE /me`), `INVALID_USER_ID`.
 
 ## Lots suivants (aucune route ici)
 

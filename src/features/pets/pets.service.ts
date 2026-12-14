@@ -83,7 +83,20 @@ export class PetsService {
   async remove(userId: string, petId: string): Promise<void> {
     const pet = await this.pets.getForUser(petId, userId);
     if (pet.owners[0]?.role !== 'chief') throw Errors.notPetChief();
-    await this.prisma.pet.delete({ where: { id: petId } });
+    await this.prisma.$transaction(async (tx) => {
+      // Son collier est libéré (RG81, inactif) pour être associé à un autre chien, avant la cascade.
+      const current = await tx.collarAssignment.findMany({
+        where: { petId, unassignedAt: null },
+        select: { serialNumber: true },
+      });
+      if (current.length > 0) {
+        await tx.collar.updateMany({
+          where: { serialNumber: { in: current.map((a) => a.serialNumber) }, status: 'active' },
+          data: { status: 'inactive' },
+        });
+      }
+      await tx.pet.delete({ where: { id: petId } });
+    });
     await this.photos.remove(pet.photo);
   }
 

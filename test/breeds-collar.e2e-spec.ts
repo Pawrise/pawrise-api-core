@@ -141,6 +141,15 @@ describe('Collier : /v1/pets/{petId}/collar', () => {
     expect(old.status).toBe('inactive');
   });
 
+  it('chien supprimé : son collier repasse inactif et peut être associé à un autre chien', async () => {
+    await put('PW-C28A4F').expect(200);
+    await t.http().delete(`/v1/pets/${petId}`).set('Authorization', alice).expect(204);
+    const freed = await t.prisma.collar.findUniqueOrThrow({ where: { serialNumber: 'PW-C28A4F' } });
+    expect(freed.status).toBe('inactive');
+    const bobPet = await createPet(t, BOB, { name: 'Rex', sex: 'male' });
+    await put('PW-C28A4F', bobPet, await t.bearer(BOB)).expect(200);
+  });
+
   it('collier déjà associé à un autre chien : 409 COLLAR_ALREADY_ASSIGNED', async () => {
     await put('PW-C28A4F').expect(200);
     const bobPet = await createPet(t, BOB, { name: 'Rex', sex: 'male' });

@@ -2,14 +2,20 @@ import { Injectable } from '@nestjs/common';
 import type { Message } from '@prisma/client';
 import { Errors, ValidationError } from '../../domain/errors';
 import { INDICATORS, simulateHealth, type IndicatorCode } from '../../domain/health-simulation';
-import { isoSeconds } from '../../domain/location-simulation';
+import { distanceM, isInside, isoSeconds } from '../../domain/location-simulation';
 import { Assistant } from '../../infra/assistant';
 import { PrismaService } from '../../infra/prisma.service';
-import { Pets, scenarioOf } from '../shared/pets';
+import { circleOf, PetPosition } from '../location/pet-position';
+import { Pets, scenarioOf, type LoadedPet } from '../shared/pets';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tours d'historique envoyés à l'assistant (sans état). */
 const HISTORY_TURNS = 10;
+/**
+ * Questions de position : l'assistant santé n'a pas accès à la localisation (ses outils : profil, mesures,
+ * alertes), l'API-CORE y répond elle-même. Aiguillage du futur service « dialog ».
+ */
+const LOCATION_QUESTION = /\b(o[uù] est|o[uù] se trouve|localis|position|zone|perdu|fugu|enfui|parti)/i;
 
 /** Schéma `ChatMessage` du contrat. */
 export interface ChatMessageDto {
@@ -27,6 +33,7 @@ export class ChatService {
     private readonly prisma: PrismaService,
     private readonly pets: Pets,
     private readonly assistant: Assistant,
+    private readonly position: PetPosition,
   ) {}
 
   async list(
@@ -62,8 +69,18 @@ export class ChatService {
     petId: string,
     content: string,
   ): Promise<{ sent: ChatMessageDto; reply: ChatMessageDto }> {
-    await this.pets.getForUser(petId, userId);
+    const pet = await this.pets.getForUser(petId, userId);
     const conversationId = await this.conversationId(userId, petId);
+    if (LOCATION_QUESTION.test(content)) {
+      const sent = await this.prisma.message.create({
+        data: { conversationId, senderRole: 'owner', content },
+      });
+      const answer = await this.locationAnswer(pet);
+      const reply = await this.prisma.message.create({
+        data: { conversationId, senderRole: 'ai', content: answer.text, quickReplies: answer.quickReplies },
+      });
+      return { sent: toDto(sent), reply: toDto(reply) };
+    }
     const previous = await this.prisma.message.findMany({
       where: { conversationId, sentAt: { lte: new Date() } },
       orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
@@ -89,6 +106,34 @@ export class ChatService {
       data: { conversationId, senderRole: 'ai', content: text, quickReplies: [] },
     });
     return { sent: toDto(sent), reply: toDto(reply) };
+  }
+
+  /** Position du chien en clair : dans quelle zone, ou à quelle distance de la zone quittée. */
+  private async locationAnswer(pet: LoadedPet): Promise<{ text: string; quickReplies: string[] }> {
+    if (pet.collarAssignments.length === 0) {
+      return {
+        text: `Aucun collier n'est associé à ${pet.name} : sa position n'est pas disponible.`,
+        quickReplies: [],
+      };
+    }
+    const { position, escapedFrom } = await this.position.of(pet.id);
+    const zones = await this.prisma.geoZone.findMany({ where: { petId: pet.id }, orderBy: { id: 'asc' } });
+    const seen = 'Dernière position reçue à l’instant, visible dans Localisation.';
+    if (escapedFrom) {
+      const zone = zones.find(
+        (z) =>
+          z.centerLatitude.toNumber() === escapedFrom.latitude &&
+          z.centerLongitude.toNumber() === escapedFrom.longitude,
+      );
+      const away = Math.round(distanceM(position, escapedFrom) - escapedFrom.radiusM);
+      return {
+        text: `${pet.name} est hors de la zone de sécurité${zone ? ` ${zone.name}` : ''}, à environ ${away} m de sa limite. ${seen}`,
+        quickReplies: ['Que dois-je faire ?'],
+      };
+    }
+    const inside = zones.find((z) => isInside(position, circleOf(z)));
+    if (inside) return { text: `${pet.name} est dans la zone ${inside.name}. ${seen}`, quickReplies: [] };
+    return { text: `${pet.name} n'est dans aucune de ses zones de sécurité. ${seen}`, quickReplies: [] };
   }
 
   /** Message de Pawrise qui pose le contexte d'une alerte (ou d'un indicateur à surveiller). */

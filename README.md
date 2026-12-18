@@ -101,6 +101,9 @@ si le compte n'a rien ou a déjà été purgé), règles du contrat `DELETE /me`
 - **Schéma** (`prisma/migrations`) : tables de pawrise_app_db.sql nécessaires au lot, noms repris ; `pet_owner.id_user`
   sans clé étrangère (comptes dans pawrise-auth) ; `pet.ordinal_number` sans FK (annuaire véto plus tard) ; table
   provisoire `pet_health_simulation` (scénario). Une pesée par jour (la saisie du jour corrige celle du jour).
+  Tables du premier jet créées sans route pour l'instant (`20261218000000_premier_jet`) : `invitation`, `reminder`,
+  `geo_zone_security`, `alert`, `notification`, `conversation`, `message` ; `id_user` sans FK (même règle). La purge
+  d'un compte devra effacer ses notifications, conversations et invitations envoyées quand les routes les rempliront.
 - **Révocation** : la comparaison `ver` / `token_version` reste dans pawrise-auth ; ici un jeton vaut jusqu'à son
   expiration (15 min), sauf celui d'un compte supprimé (`deleted_owner`, voir « Suppression d'un compte »).
 - **Suppression de compte** : métriques santé anonymisées conservées si `anonymizedDataSharing` (hypothèse Q1) : pas

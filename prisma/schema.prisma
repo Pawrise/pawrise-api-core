@@ -62,6 +62,12 @@ model Pet {
   collarAssignments    CollarAssignment[]
   healthEntries        HealthEntry[]
   simulation           PetHealthSimulation?
+  invitations          Invitation[]
+  reminders            Reminder[]
+  zones                GeoZone[]
+  alerts               Alert[]
+  notifications        Notification[]
+  conversations        Conversation[]
 
   @@index([speciesCode], map: "ix_pet_species")
   @@map("pet")
@@ -148,4 +154,119 @@ model DeletedOwner {
 
   @@index([deletedAt], map: "ix_deleted_owner_deleted_at")
   @@map("deleted_owner")
+}
+
+// Premier jet : partage, rappels, zones, alertes, notifications, chat.
+// Comptes (`userId`) sans relation : ils vivent dans pawrise-auth (E1).
+// Index partiels (invitation en attente, rappels à faire, non lues…) : SQL uniquement.
+
+model Invitation {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @map("id_invitation") @db.Uuid
+  invitedEmail String    @map("invited_email") @db.VarChar(255)
+  status       String    @default("pending") @map("invitation_status") @db.VarChar(10)
+  invitedAt    DateTime  @default(now()) @map("invited_at") @db.Timestamptz(6)
+  respondedAt  DateTime? @map("responded_at") @db.Timestamptz(6)
+  petId        String    @map("id_pet") @db.Uuid
+  userId       String    @map("id_user") @db.Uuid
+  pet          Pet       @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId], map: "ix_invitation_user")
+  @@map("invitation")
+}
+
+model Reminder {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @map("id_reminder") @db.Uuid
+  type          String         @map("reminder_type") @db.VarChar(20)
+  label         String         @db.VarChar(100)
+  dueAt         DateTime       @map("due_at") @db.Timestamptz(6)
+  doneAt        DateTime?      @map("done_at") @db.Timestamptz(6)
+  petId         String         @map("id_pet") @db.Uuid
+  pet           Pet            @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  notifications Notification[]
+
+  @@index([petId, dueAt], map: "ix_reminder_pet_due")
+  @@map("reminder")
+}
+
+model GeoZone {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @map("id_geo_zone") @db.Uuid
+  name            String  @map("geo_zone_name") @db.VarChar(100)
+  type            String  @map("zone_type") @db.VarChar(10)
+  centerLatitude  Decimal @map("center_latitude") @db.Decimal(9, 6)
+  centerLongitude Decimal @map("center_longitude") @db.Decimal(9, 6)
+  radius          Int
+  emoji           String  @default("📍") @db.VarChar(8)
+  alertsEnabled   Boolean @default(true) @map("alerts_enabled")
+  petId           String  @map("id_pet") @db.Uuid
+  pet             Pet     @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  alerts          Alert[]
+
+  @@index([petId], map: "ix_geo_zone_pet")
+  @@map("geo_zone_security")
+}
+
+model Alert {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @map("id_alert") @db.Uuid
+  type           String         @map("alert_type") @db.VarChar(30)
+  severity       String         @db.VarChar(10)
+  explanation    String
+  triggeredAt    DateTime       @default(now()) @map("triggered_at") @db.Timestamptz(6)
+  acknowledgedAt DateTime?      @map("acknowledged_at") @db.Timestamptz(6)
+  dataScope      String?        @map("data_scope") @db.VarChar(10)
+  petId          String         @map("id_pet") @db.Uuid
+  zoneId         String?        @map("id_geo_zone") @db.Uuid
+  pet            Pet            @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  zone           GeoZone?       @relation(fields: [zoneId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  notifications  Notification[]
+
+  @@index([petId, triggeredAt(sort: Desc)], map: "ix_alert_pet_time")
+  @@map("alert")
+}
+
+model Notification {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @map("id_notification") @db.Uuid
+  type       String    @map("notification_type") @db.VarChar(20)
+  title      String    @db.VarChar(200)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  userId     String    @map("id_user") @db.Uuid
+  petId      String?   @map("id_pet") @db.Uuid
+  alertId    String?   @map("id_alert") @db.Uuid
+  reminderId String?   @map("id_reminder") @db.Uuid
+  pet        Pet?      @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  alert      Alert?    @relation(fields: [alertId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reminder   Reminder? @relation(fields: [reminderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId, createdAt(sort: Desc)], map: "ix_notification_user_time")
+  @@index([petId], map: "ix_notification_pet")
+  @@map("notification")
+}
+
+model Conversation {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @map("id_conversation") @db.Uuid
+  startedAt DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  petId     String    @map("id_pet") @db.Uuid
+  userId    String    @map("id_user") @db.Uuid
+  pet       Pet       @relation(fields: [petId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  messages  Message[]
+
+  @@index([petId], map: "ix_conversation_pet")
+  @@index([userId], map: "ix_conversation_user")
+  @@map("conversation")
+}
+
+model Message {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @map("id_message") @db.Uuid
+  senderRole      String       @map("sender_role") @db.VarChar(10)
+  content         String
+  sentAt          DateTime     @default(now()) @map("sent_at") @db.Timestamptz(6)
+  modelVersion    String?      @map("model_version") @db.VarChar(50)
+  sources         Json?
+  confidenceScore Decimal?     @map("confidence_score") @db.Decimal(4, 3)
+  quickReplies    Json?        @map("quick_replies")
+  conversationId  String       @map("id_conversation") @db.Uuid
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversationId, sentAt], map: "ix_message_conversation_time")
+  @@map("message")
 }

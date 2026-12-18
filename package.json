@@ -17,6 +17,7 @@
     "db:up": "docker compose up -d postgres",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "ts-node --transpile-only src/seed/run.ts",
+    "db:seed:demo": "ts-node --transpile-only src/seed/demo.ts",
     "prisma:generate": "prisma generate",
     "test": "jest --config jest.config.ts --selectProjects unit",
     "test:e2e": "jest --config jest.config.ts --selectProjects e2e --runInBand",

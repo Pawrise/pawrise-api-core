@@ -70,6 +70,10 @@ export class AccountPurgeService {
         if (eraseIds.length > 0) await tx.pet.deleteMany({ where: { id: { in: eraseIds } } });
         // Chiens partagés dont le compte est second : seul son lien disparaît (RG16).
         await tx.petOwner.deleteMany({ where: { userId } });
+        // Données liées au compte sans clé étrangère (E1) : ses notifications, fils de chat, invitations envoyées.
+        await tx.notification.deleteMany({ where: { userId } });
+        await tx.conversation.deleteMany({ where: { userId } });
+        await tx.invitation.deleteMany({ where: { userId } });
 
         // Ses jetons d'accès encore valides sont refusés à partir de maintenant (cf. AuthGuard).
         const now = this.clock.now();

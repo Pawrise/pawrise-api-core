@@ -5,6 +5,7 @@ import { simulatedCollarStatus } from '../../domain/health-simulation';
 import { isValidCollarCode, normalizeCollarCode } from '../../domain/pet-rules';
 import { Clock } from '../../infra/clock';
 import { PrismaService } from '../../infra/prisma.service';
+import { Notifier } from '../shared/notifier';
 import { Pets } from '../shared/pets';
 import type { CollarDto } from './collar.dto';
 
@@ -15,6 +16,7 @@ export class CollarService {
     private readonly prisma: PrismaService,
     private readonly pets: Pets,
     private readonly clock: Clock,
+    private readonly notifier: Notifier,
   ) {}
 
   async get(userId: string, petId: string): Promise<CollarDto> {
@@ -31,7 +33,7 @@ export class CollarService {
   async set(userId: string, petId: string, rawCode: string): Promise<CollarDto> {
     const code = normalizeCollarCode(rawCode);
     if (!isValidCollarCode(code)) throw ValidationError.field('serialNumber', 'INVALID_COLLAR_CODE');
-    await this.pets.getForUser(petId, userId);
+    const pet = await this.pets.getForUser(petId, userId);
 
     const collar = await this.prisma.collar.findUnique({ where: { serialNumber: code } });
     if (!collar || collar.status === 'retired') throw ValidationError.field('serialNumber', 'UNKNOWN_COLLAR');
@@ -69,6 +71,9 @@ export class CollarService {
           data: { status: 'active', activatedAt: collar.activatedAt ?? now },
         });
         await tx.collarAssignment.create({ data: { petId, serialNumber: code, assignedAt: now } });
+        // Remplacement seulement : la première association fait partie de l'ajout du chien (maquette).
+        if (current)
+          await this.notifier.toAllOwners(petId, 'health', `Nouveau collier associé à ${pet.name}`, {}, tx);
       });
     } catch (e) {
       // Deux associations simultanées du même collier : l'index unique partiel tranche (RG21).

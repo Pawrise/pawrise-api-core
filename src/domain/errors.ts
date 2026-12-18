@@ -51,4 +51,16 @@ export const Errors = {
   noTelemetry: () => new AppError(404, 'NO_TELEMETRY', 'No telemetry for this pet'),
   fileTooLarge: () => new AppError(413, 'FILE_TOO_LARGE', 'File too large'),
   unsupportedMediaType: () => new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported media type'),
+  reminderNotFound: () => new AppError(404, 'REMINDER_NOT_FOUND', 'Reminder not found'),
+  zoneNotFound: () => new AppError(404, 'ZONE_NOT_FOUND', 'Zone not found'),
+  notificationNotFound: () => new AppError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found'),
+  alertNotFound: () => new AppError(404, 'ALERT_NOT_FOUND', 'Alert not found'),
+  notChief: () => new AppError(403, 'NOT_CHIEF', 'Not chief'),
+  ownerNotFound: () => new AppError(404, 'OWNER_NOT_FOUND', 'Owner not found'),
+  invitationNotFound: () => new AppError(404, 'INVITATION_NOT_FOUND', 'Invitation not found'),
+  invitationAlreadyPending: () =>
+    new AppError(409, 'INVITATION_ALREADY_PENDING', 'Invitation already pending'),
+  alreadyOwner: () => new AppError(409, 'ALREADY_OWNER', 'Already owner'),
+  aiUnavailable: () => new AppError(503, 'AI_UNAVAILABLE', 'AI unavailable'),
+  directoryUnavailable: () => new AppError(503, 'DIRECTORY_UNAVAILABLE', 'User directory unavailable'),
 } as const;

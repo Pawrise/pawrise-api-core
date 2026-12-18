@@ -21,6 +21,7 @@ npm install
 docker compose up -d   # Postgres APP-DB sur localhost:54331 (+ base pawrise_core_test)
 npm run db:migrate     # prisma migrate deploy
 npm run db:seed        # races + stock de colliers de dev (PW-ABC123, PW-C28A4F, PW-8A4F2C, PW-DEMO01…09)
+npm run db:seed:demo   # démo de la maquette : Nala et Rex (comptes de `npm run db:seed` de pawrise-auth)
 npm run dev            # http://localhost:3000
 ```
 
@@ -47,6 +48,8 @@ Chatbot : `PAWRISE_CORE_API_URL=http://localhost:3000/internal` dans pawrise-ass
 | `JWT_ISSUER` / `JWT_AUDIENCE` | `https://auth.pawrise.fr` / `pawrise-api` | Identiques à la config de pawrise-auth |
 | `DEV_ROUTES` | `true` hors production | Active `/v1/dev/...` ; refusé au démarrage en production |
 | `INTERNAL_TOKEN` | vide | Jeton partagé des routes `/internal` (`X-Internal-Token` ou `Bearer`) ; obligatoire (≥ 32 car.) en production |
+| `AUTH_INTERNAL_URL` / `USER_DIRECTORY_TOKEN` | `http://localhost:8200/internal` / vide (503) | Annuaire de pawrise-auth (`POST /internal/users/lookup`) : noms et e-mails des co-propriétaires, destinataire d'une invitation ; même jeton des deux côtés |
+| `ASSISTANT_URL` | `http://localhost:8100` | pawrise-assistant (`POST /v1/turns`) pour le Chat IA |
 | `ACCOUNT_PURGE_TOKEN` | vide (route fermée) | Jeton de pawrise-auth pour `DELETE /internal/owners/{userId}` (`Bearer` uniquement), distinct d'`INTERNAL_TOKEN` ; même valeur que dans pawrise-auth ; obligatoire (≥ 32 car.) en production |
 | `TRUST_PROXY_HOPS` | `0` | Proxys de confiance (Traefik, Cloudflare) |
 | `NODE_ENV` | `development` | `production` : `.env` ignoré, contrôles ci-dessus |
@@ -65,7 +68,14 @@ Sous `/v1`, jeton d'accès de pawrise-auth obligatoire. Chien inexistant ou d'un
 | `GET`, `PUT /v1/pets/{petId}/collar` | Collier : association, remplacement, 409 `COLLAR_ALREADY_ASSIGNED` |
 | `GET /v1/pets/{petId}/health` | Tableau de bord (score, 5 indicateurs, collier) |
 | `GET /v1/pets/{petId}/health/{indicator}?period=today\|7d\|30d` | Détail : état, textes, plage normale, série |
-| `PUT /v1/dev/pets/{petId}/scenario` | **Dev** : `{"scenario":"normal"\|"anomaly"}` → 204 (si `DEV_ROUTES`) |
+| `GET`, `POST /v1/pets/{petId}/reminders` ; `PATCH`, `DELETE /v1/reminders/{id}` | Rappels ; `status` calculé (`upcoming`, `overdue`, `done`) |
+| `GET /v1/pets/{petId}/location`, `/trail?limit=` | Position et trajet **simulés** (près de la première zone, ou hors de la zone quittée) |
+| `GET`, `POST /v1/pets/{petId}/zones` ; `PATCH`, `DELETE /v1/zones/{id}` | Zones de sécurité (cercle), `petInside` calculé |
+| `GET /v1/notifications`, `PATCH /v1/notifications/{id}`, `POST /v1/notifications/read-all` | Une ligne par destinataire ; échéance < 24 h notifiée à la lecture de la liste ; collier remplacé, alerte santé, sortie de zone |
+| `GET`, `POST /v1/pets/{petId}/conversation/messages`, `POST …/context` | Chat IA : fil par chien et par propriétaire, relayé à pawrise-assistant (503 `AI_UNAVAILABLE`) |
+| `GET /v1/pets/{petId}/owners`, `POST …/owners/{userId}/chief`, `POST …/invitations`, `GET /v1/me/invitations`, `POST /v1/invitations/{id}/accept\|decline` | Partage (noms et e-mails lus dans l'annuaire de pawrise-auth) |
+| `PUT /v1/dev/pets/{petId}/scenario` | **Dev** : `{"scenario":"normal"\|"anomaly"}` → 204 (si `DEV_ROUTES`) ; `anomaly` lève une alerte santé notifiée |
+| `PUT /v1/dev/pets/{petId}/location` | **Dev** : `{"state":"home"\|"escaped", "zoneId"?}` → 204 : sortie de zone simulée (alerte + notifications) ou retour |
 | `GET /internal/pets/{ref}/profile` | **Chatbot** : `PetProfile` |
 | `GET /internal/pets/{ref}/telemetry?period_days=` | **Chatbot** : `TelemetrySummary` (1–30, ramené à 7 comme le faux Core API) |
 | `GET /internal/pets/{ref}/alerts?period_days=` | **Chatbot** : `Alert[]` (alertes du jour en `anomaly`) |
@@ -96,7 +106,8 @@ si le compte n'a rien ou a déjà été purgé), règles du contrat `DELETE /me`
   Batterie 100 %, connecté, comme les apps. Série `today` du sommeil : minutes dormies par heure (la maquette montre
   des phases). Les 23 premiers jours de la série 30 jours sont les habitudes du chien (série normale) dans les deux
   scénarios, pour que la baseline du chatbot reste cohérente avec « contre 95 min en moyenne ».
-- **Collier** : pas encore de notification « Nouveau collier associé » (lot Notifications).
+- **Collier** : notification « Nouveau collier associé » au remplacement seulement (la première association fait partie de l'ajout du chien).
+- **Premier jet** : localisation simulée (E2, comme la santé) ; zones ordonnées par création (`id` en UUID v7, pas de colonne de date) ; notification d'échéance créée à la lecture de `GET /notifications` (pas de tâche planifiée) ; contexte du chat écrit par l'API (gabarits de la maquette), réponses par pawrise-assistant sans suggestions.
 - **Chatbot** : `PetProfile` exige des nombres : âge et poids inconnus valent `0`.
 - **Schéma** (`prisma/migrations`) : tables de pawrise_app_db.sql nécessaires au lot, noms repris ; `pet_owner.id_user`
   sans clé étrangère (comptes dans pawrise-auth) ; `pet.ordinal_number` sans FK (annuaire véto plus tard) ; table
@@ -112,8 +123,7 @@ si le compte n'a rien ou a déjà été purgé), règles du contrat `DELETE /me`
 
 ## Lots suivants (aucune route ici)
 
-Localisation (position, trajet), zones de sécurité, rappels, notifications, conversation (chat IA), partage
-(propriétaires, invitations, rôle de chef), abonnements. Puis : mesures réelles (TimescaleDB) et score de l'IA-ENGINE
+Abonnements, rendez-vous (Portail Vet). Puis : mesures réelles (TimescaleDB) et score de l'IA-ENGINE
 à la place de la simulation, stockage objet des photos.
 
 ## Tests

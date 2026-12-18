@@ -38,6 +38,22 @@ export const envSchema = z.object({
     .optional()
     .transform((v) => (v ? v : undefined)),
 
+  /** Annuaire des comptes de pawrise-auth (noms et e-mails des co-propriétaires, invitations). */
+  AUTH_INTERNAL_URL: z
+    .url()
+    .default('http://localhost:8200/internal')
+    .transform((v) => v.replace(/\/+$/, '')),
+  /** Jeton de service de l'annuaire : même valeur que USER_DIRECTORY_TOKEN de pawrise-auth. */
+  USER_DIRECTORY_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  /** pawrise-assistant (Chat IA, `POST /v1/turns`). */
+  ASSISTANT_URL: z
+    .url()
+    .default('http://localhost:8100')
+    .transform((v) => v.replace(/\/+$/, '')),
+
   /** Derrière Traefik / Cloudflare : nombre de proxys de confiance pour lire l'IP du client. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });

@@ -9,21 +9,37 @@ import { AccountPurgeService } from './features/account-purge/account-purge.serv
 import { BreedsController } from './features/breeds/breeds.controller';
 import { CollarController } from './features/collar/collar.controller';
 import { CollarService } from './features/collar/collar.service';
+import { ChatController } from './features/chat/chat.controller';
+import { ChatService } from './features/chat/chat.service';
+import { LocationScenarioController } from './features/dev/location.controller';
 import { ScenarioController } from './features/dev/scenario.controller';
 import { HealthController } from './features/health/health.controller';
 import { HealthService } from './features/health/health.service';
 import { InternalTokenGuard } from './features/internal/internal-token.guard';
 import { InternalController } from './features/internal/internal.controller';
+import { LocationController } from './features/location/location.controller';
+import { PetPosition } from './features/location/pet-position';
+import { NotificationsController } from './features/notifications/notifications.controller';
+import { NotificationsService } from './features/notifications/notifications.service';
 import { PetsController } from './features/pets/pets.controller';
 import { PetsService } from './features/pets/pets.service';
 import { PhotoController } from './features/pets/photo.controller';
 import { ProbeController } from './features/probe/probe.controller';
+import { RemindersController } from './features/reminders/reminders.controller';
+import { RemindersService } from './features/reminders/reminders.service';
 import { AuthGuard } from './features/shared/auth.guard';
+import { Notifier } from './features/shared/notifier';
 import { Pets } from './features/shared/pets';
+import { SharingController } from './features/sharing/sharing.controller';
+import { SharingService } from './features/sharing/sharing.service';
+import { ZonesController } from './features/zones/zones.controller';
+import { ZonesService } from './features/zones/zones.service';
+import { Assistant, HttpAssistant } from './infra/assistant';
 import { Clock } from './infra/clock';
 import { ACCESS_TOKEN_KEYS, AccessTokens, remoteAccessTokenKeys } from './infra/jwt/access-tokens';
 import { PhotoStorage } from './infra/photo-storage';
 import { PrismaService } from './infra/prisma.service';
+import { HttpUserDirectory, UserDirectory } from './infra/user-directory';
 
 @Module({})
 export class AppModule implements NestModule {
@@ -35,11 +51,17 @@ export class AppModule implements NestModule {
       BreedsController,
       CollarController,
       HealthController,
+      RemindersController,
+      LocationController,
+      ZonesController,
+      NotificationsController,
+      ChatController,
+      SharingController,
       InternalController,
       AccountPurgeController,
       ProbeController,
     ];
-    if (env.DEV_ROUTES) controllers.push(ScenarioController);
+    if (env.DEV_ROUTES) controllers.push(ScenarioController, LocationScenarioController);
 
     return {
       module: AppModule,
@@ -60,6 +82,15 @@ export class AppModule implements NestModule {
         PetsService,
         CollarService,
         HealthService,
+        Notifier,
+        RemindersService,
+        PetPosition,
+        ZonesService,
+        NotificationsService,
+        ChatService,
+        SharingService,
+        { provide: UserDirectory, useClass: HttpUserDirectory },
+        { provide: Assistant, useClass: HttpAssistant },
       ],
     };
   }
